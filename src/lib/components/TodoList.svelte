@@ -12,9 +12,9 @@
 		onrename?: (name: string) => void;
 		reorderable?: boolean;
 		showListBadges?: boolean;
-		addDueToday?: boolean;
+		addDueInDays?: number | null;
 	}
-	let { title, listId = null, filteredTodos, onrename, reorderable = false, showListBadges = false, addDueToday = false }: Props = $props();
+	let { title, listId = null, filteredTodos, onrename, reorderable = false, showListBadges = false, addDueInDays = null }: Props = $props();
 
 	let editing = $state(false);
 	let editName = $state('');
@@ -335,7 +335,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div class="list-content" onclick={(e) => { if (e.target === e.currentTarget) selectedTodoId.set(null); }}>
-		<AddTodo {listId} dueToday={addDueToday} />
+		<AddTodo {listId} dueInDays={addDueInDays} />
 
 		<div class="items-wrapper">
 			{#if reorderable && draggedId && activeTodos.length > 0}

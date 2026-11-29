@@ -54,7 +54,8 @@
 	</div>
 
 	<div class="week-content">
-		<AddTodo />
+		<!-- New todos default to the last day of the week view so they stay visible -->
+		<AddTodo dueInDays={6} />
 
 		{#each groups as group (group.date)}
 			<div class="date-group">
