@@ -8,7 +8,9 @@ declare const self: ServiceWorkerGlobalScope;
 import { build, files, version } from '$service-worker';
 
 const CACHE_NAME = `wafflelist-${version}`;
-const OFFLINE_KEY = '__offline_shell__';
+// Every route renders the same client-side shell (ssr = false), so one cached
+// copy can answer any navigation.
+const SHELL_KEY = '/__app_shell__';
 
 // Pre-cache all build assets (JS/CSS) and static files on install
 // Full-size theme images are large, so they're cached on first use instead
@@ -18,16 +20,12 @@ self.addEventListener('install', (event) => {
 	event.waitUntil(
 		caches.open(CACHE_NAME).then(async (cache) => {
 			await cache.addAll(PRECACHE);
-			// Pre-cache the app shell so offline navigation always works.
-			// Fetch /inbox (the default route) and store it as a generic shell.
-			try {
-				const shell = await fetch('/inbox');
-				if (shell.ok) {
-					await cache.put(OFFLINE_KEY, shell);
-				}
-			} catch {
-				// Server might not be reachable during SW install (unlikely but safe)
-			}
+			// The shell is tied to this build's hashed assets, so it's fetched once per
+			// service worker version. If it can't be fetched, fail the install rather
+			// than activate a worker that can't launch the app offline.
+			const shell = await fetch('/inbox', { cache: 'reload' });
+			if (!shell.ok) throw new Error(`App shell fetch failed: ${shell.status}`);
+			await cache.put(SHELL_KEY, shell);
 		})
 	);
 	self.skipWaiting();
@@ -57,66 +55,32 @@ self.addEventListener('fetch', (event) => {
 	// Don't cache API calls or SSE
 	if (url.pathname.startsWith('/api/')) return;
 
-	// Cache-first for precached build/static assets (immutable, hashed filenames)
-	if (PRECACHE.includes(url.pathname)) {
-		event.respondWith(
-			caches.match(event.request).then((cached) => {
-				if (cached) return cached;
-				return fetch(event.request).then((response) => {
-					if (response.ok) {
-						const clone = response.clone();
-						caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-					}
-					return response;
-				});
-			})
-		);
-		return;
-	}
-
-	// Navigation requests: network-first with offline shell fallback
+	// Navigations: serve the cached shell immediately and let the client router
+	// render the route. Never wait on the network here — on a weak connection
+	// that's what caused the long white screen + loading bar at launch.
 	if (event.request.mode === 'navigate') {
 		event.respondWith(
-			fetch(event.request)
-				.then((response) => {
-					if (response.ok) {
-						const clone = response.clone();
-						caches.open(CACHE_NAME).then((cache) => {
-							cache.put(event.request, clone);
-							// Keep the offline shell fresh with the latest navigation response
-							cache.put(OFFLINE_KEY, clone.clone());
-						});
-					}
-					return response;
-				})
-				.catch(() =>
-					caches.open(CACHE_NAME).then((cache) =>
-						cache.match(event.request).then((cached) => {
-							if (cached) return cached;
-							// Serve the offline shell — SvelteKit's client router will handle the route
-							return cache.match(OFFLINE_KEY) as Promise<Response>;
-						})
-					)
-				)
+			caches.open(CACHE_NAME).then(async (cache) => {
+				const shell = await cache.match(SHELL_KEY);
+				return shell ?? fetch(event.request);
+			})
 		);
 		return;
 	}
 
-	// Other non-navigation requests: network-first with cache fallback
+	// Static assets (hashed build files, icons, theme images): cache-first.
+	// The cache is per-version, so a new deploy naturally refreshes them.
 	event.respondWith(
-		fetch(event.request)
-			.then((response) => {
-				if (response.ok) {
-					const clone = response.clone();
-					caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-				}
+		caches.open(CACHE_NAME).then(async (cache) => {
+			const cached = await cache.match(event.request);
+			if (cached) return cached;
+			try {
+				const response = await fetch(event.request);
+				if (response.ok) cache.put(event.request, response.clone());
 				return response;
-			})
-			.catch(() =>
-				caches.match(event.request).then((cached) => {
-					if (cached) return cached;
-					return new Response('', { status: 503, statusText: 'Offline' });
-				})
-			)
+			} catch {
+				return new Response('', { status: 503, statusText: 'Offline' });
+			}
+		})
 	);
 });

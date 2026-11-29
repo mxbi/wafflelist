@@ -4,6 +4,9 @@ import adapter from '@sveltejs/adapter-node';
 const config = {
 	kit: {
 		adapter: adapter(),
+		// Absolute asset URLs, so the single cached app shell works at any route depth
+		// (e.g. /list/<id>) — relative './_app/...' paths would break there.
+		paths: { relative: false },
 		csp: {
 			directives: {
 				'default-src': ['self'],
