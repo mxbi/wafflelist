@@ -4,7 +4,10 @@
 	import { getAuth } from '$lib/stores/auth';
 	import { parseExport, rebuildForVault, downloadExport } from '$lib/vault';
 	import { logout } from '$lib/stores/auth';
-	import { Download, Upload, Lock, RefreshCw } from 'lucide-svelte';
+	import { Download, Upload, Lock, RefreshCw, KeyRound } from 'lucide-svelte';
+	import ChangePhraseModal from './ChangePhraseModal.svelte';
+
+	let showChangePhrase = $state(false);
 
 	let resetting = $state(false);
 	let showLogoutWarning = $state(false);
@@ -146,6 +149,10 @@
 
 			<section>
 				<div class="section-label">Account</div>
+				<button class="action-btn" onclick={() => (showChangePhrase = true)}>
+					<KeyRound size={16} strokeWidth={2} />
+					<span>Change Vault Phrase</span>
+				</button>
 				<button class="action-btn danger" onclick={handleLogout}>
 					<Lock size={16} strokeWidth={2} />
 					<span>Lock / Logout</span>
@@ -163,6 +170,10 @@
 		</div>
 	</div>
 </div>
+
+{#if showChangePhrase}
+	<ChangePhraseModal onclose={() => { showChangePhrase = false; onclose(); }} />
+{/if}
 
 <style>
 	.backdrop {

@@ -32,8 +32,15 @@ export function resetStores() {
 	mobileView.set('sidebar');
 }
 
-async function api(path: string, opts?: RequestInit & { headers?: Record<string, string> }) {
-	const { userId, signingKey } = getAuth();
+type ApiOptions = RequestInit & { headers?: Record<string, string> };
+
+async function api(path: string, opts?: ApiOptions) {
+	return signedApi(getAuth(), path, opts);
+}
+
+/** Make an API request signed as the given identity (not necessarily the current one). */
+export async function signedApi(auth: { userId: string; signingKey: CryptoKey }, path: string, opts?: ApiOptions) {
+	const { userId, signingKey } = auth;
 	const method = opts?.method ?? 'GET';
 	const body = opts?.body as string | undefined ?? '';
 	const timestamp = Date.now();
@@ -186,7 +193,7 @@ export async function loadLists() {
 
 // --- Delta sync ---
 
-async function deltaSync() {
+export async function deltaSync() {
 	if (isResetting()) return;
 	try {
 		const { encryptionKey } = getAuth();
@@ -309,7 +316,7 @@ async function updatePendingCount() {
 
 let flushing = false;
 
-async function flushQueue() {
+export async function flushQueue() {
 	if (flushing) {
 		console.warn('[flush] skipped: already flushing');
 		return;
@@ -666,7 +673,7 @@ export function setupSync() {
 				// The vault moved to a new recovery phrase on another device. Its data
 				// has been copied there, so sign this device out.
 				if (!_movingVault) {
-					alert('This vault was moved to a new recovery phrase on another device. Log in with the new phrase to continue.');
+					alert('This vault was moved to a new vault phrase on another device. Log in with the new phrase to continue.');
 					logout();
 				}
 				return;
