@@ -35,7 +35,19 @@
 			});
 		});
 
-		return () => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+		// Home screen apps can stay alive in memory for days; check for a new
+		// version whenever the app is brought back to the foreground.
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				navigator.serviceWorker.getRegistration().then((reg) => reg?.update()).catch(() => {});
+			}
+		};
+		document.addEventListener('visibilitychange', onVisible);
+
+		return () => {
+			navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 
 	function reload() {
