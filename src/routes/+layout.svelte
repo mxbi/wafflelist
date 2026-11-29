@@ -125,6 +125,11 @@
 
 	$effect(() => {
 		if ($authState.status === 'unlocked') {
+			// The encryption key and unsynced edits live only in this device's
+			// IndexedDB, so ask the browser not to evict it under storage pressure.
+			navigator.storage?.persisted?.().then((persisted) => {
+				if (!persisted) return navigator.storage.persist();
+			}).catch(() => {});
 			// Load from cache for instant display; SSE onopen will delta-sync from server
 			loadTodosFromCache();
 			loadListsFromCache();
