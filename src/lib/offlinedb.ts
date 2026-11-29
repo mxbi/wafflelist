@@ -123,7 +123,9 @@ export async function getQueue(): Promise<QueueItem[]> {
 	const db = await open();
 	const items = await reqToPromise(tx(db, 'queue').objectStore('queue').getAll()) as QueueItem[];
 	db.close();
-	return items;
+	// Keys are random UUIDs, so IndexedDB's order is arbitrary — replay in the
+	// order the changes were made.
+	return items.sort((a, b) => a.timestamp - b.timestamp);
 }
 
 export async function clearQueueItem(queueId: string): Promise<void> {

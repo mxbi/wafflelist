@@ -1,7 +1,7 @@
 import { writable, derived, get } from 'svelte/store';
 import type { Todo, List, EncryptedTodo, EncryptedList } from '$lib/types';
 import { encrypt, decrypt, signRequest } from '$lib/crypto';
-import { getAuth } from '$lib/stores/auth';
+import { getAuth, logout } from '$lib/stores/auth';
 import { computeCounts } from '$lib/filters';
 import {
 	cacheRows, getCached, clearCached, deleteCachedRow,
@@ -32,8 +32,15 @@ export function resetStores() {
 	mobileView.set('sidebar');
 }
 
-async function api(path: string, opts?: RequestInit & { headers?: Record<string, string> }) {
-	const { userId, signingKey } = getAuth();
+type ApiOptions = RequestInit & { headers?: Record<string, string> };
+
+async function api(path: string, opts?: ApiOptions) {
+	return signedApi(getAuth(), path, opts);
+}
+
+/** Make an API request signed as the given identity (not necessarily the current one). */
+export async function signedApi(auth: { userId: string; signingKey: CryptoKey }, path: string, opts?: ApiOptions) {
+	const { userId, signingKey } = auth;
 	const method = opts?.method ?? 'GET';
 	const body = opts?.body as string | undefined ?? '';
 	const timestamp = Date.now();
@@ -186,7 +193,7 @@ export async function loadLists() {
 
 // --- Delta sync ---
 
-async function deltaSync() {
+export async function deltaSync() {
 	if (isResetting()) return;
 	try {
 		const { encryptionKey } = getAuth();
@@ -252,6 +259,13 @@ async function deltaSync() {
 	}
 }
 
+// --- Vault deletion ---
+
+// Set while this device is moving to a new recovery phrase, so it ignores the
+// account_deleted event for the old vault that it triggered itself.
+let _movingVault = false;
+export function setMovingVault(v: boolean) { _movingVault = v; }
+
 // --- Reset sync (full reload from server, clear local state) ---
 
 let _resetting = false;
@@ -302,7 +316,7 @@ async function updatePendingCount() {
 
 let flushing = false;
 
-async function flushQueue() {
+export async function flushQueue() {
 	if (flushing) {
 		console.warn('[flush] skipped: already flushing');
 		return;
@@ -319,10 +333,17 @@ async function flushQueue() {
 			try {
 				console.log('[flush] processing:', item.action, item.entity_type, item.entity_id, 'queue_id:', item.queue_id);
 				if (item.action === 'create') {
-					await api(`/api/${item.entity_type}s`, {
-						method: 'POST',
-						body: JSON.stringify({ id: item.entity_id, encrypted_blob: item.payload!.encrypted_blob })
-					});
+					try {
+						await api(`/api/${item.entity_type}s`, {
+							method: 'POST',
+							body: JSON.stringify({ id: item.entity_id, encrypted_blob: item.payload!.encrypted_blob })
+						});
+					} catch (e: unknown) {
+						// 409 = the id belongs to another user. Retrying can never succeed,
+						// so drop the item rather than block the rest of the queue forever.
+						if ((e as { status?: number }).status !== 409) throw e;
+						console.error('[flush] create rejected, id already in use:', item.entity_id);
+					}
 				} else if (item.action === 'update') {
 					try {
 						await api(`/api/${item.entity_type}s/${item.entity_id}`, {
@@ -456,6 +477,31 @@ export async function deleteTodo(id: string) {
 		entity_id: id,
 		updated_at: Date.now()
 	});
+}
+
+/**
+ * Add already-built lists and todos (e.g. from an import) to the current vault:
+ * encrypt, show them immediately, cache, and queue them for upload in one batch.
+ */
+export async function addItems(newLists: List[], newTodos: Todo[]) {
+	const { encryptionKey } = getAuth();
+	const now = Date.now();
+	const encryptAll = <T extends { id: string }>(items: T[]) =>
+		Promise.all(items.map(async ({ id, ...plain }) => ({ id, encrypted_blob: await encrypt(encryptionKey, plain), updated_at: now })));
+	const [listRows, todoRows] = await Promise.all([encryptAll(newLists), encryptAll(newTodos)]);
+
+	lists.update(l => sortLists([...l, ...newLists]));
+	todos.update(t => [...t, ...newTodos]);
+	await cacheRows('lists', listRows);
+	await cacheRows('todos', todoRows);
+
+	for (const [entity_type, rows] of [['list', listRows], ['todo', todoRows]] as const) {
+		for (const row of rows) {
+			await enqueue({ entity_type, action: 'create', entity_id: row.id, payload: { encrypted_blob: row.encrypted_blob }, updated_at: now, timestamp: now });
+		}
+	}
+	await updatePendingCount();
+	if (navigator.onLine) await flushQueue();
 }
 
 export async function createList(name: string, icon?: string) {
@@ -623,6 +669,15 @@ export function setupSync() {
 			if (isResetting()) return;
 			const data = JSON.parse(e.data);
 			if (data.type === 'connected') return;
+			if (data.type === 'account_deleted') {
+				// The vault moved to a new recovery phrase on another device. Its data
+				// has been copied there, so sign this device out.
+				if (!_movingVault) {
+					alert('This vault was moved to a new vault phrase on another device. Log in with the new phrase to continue.');
+					logout();
+				}
+				return;
+			}
 
 			try {
 				const { encryptionKey } = getAuth();
