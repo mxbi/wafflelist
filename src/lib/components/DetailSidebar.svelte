@@ -238,7 +238,7 @@
 		padding: 8px 10px;
 		border: 1px solid var(--color-border-light);
 		border-radius: var(--radius-md);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		font-family: inherit;
 		background: var(--color-bg);
 		color: var(--color-text);
@@ -286,7 +286,7 @@
 		padding: 8px 10px;
 		border: 1px solid var(--color-border-light);
 		border-radius: var(--radius-md);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		font-family: inherit;
 		background: var(--color-bg);
 		color: var(--color-text);

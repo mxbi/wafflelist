@@ -263,7 +263,7 @@
 		border: 1px solid var(--color-primary);
 		border-radius: var(--radius-sm);
 		padding: 4px 8px;
-		font-size: 0.95rem;
+		font-size: max(var(--input-min-font), 0.95rem);
 		outline: none;
 	}
 
@@ -315,7 +315,7 @@
 	}
 	.menu-item:hover { background: var(--color-bg-hover); }
 	.menu-item label { white-space: nowrap; }
-	.menu-item input[type="date"] { font-size: 0.85rem; }
+	.menu-item input[type="date"] { font-size: max(var(--input-min-font), 0.85rem); }
 	.menu-item button {
 		font-size: 0.8rem;
 		padding: 2px 8px;

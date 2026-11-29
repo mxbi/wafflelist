@@ -270,7 +270,7 @@
 		border-radius: var(--radius-md);
 		background: var(--color-bg-hover);
 		color: var(--color-text);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		outline: none;
 		box-sizing: border-box;
 	}
@@ -360,7 +360,7 @@
 		border-radius: var(--radius-md);
 		background: var(--color-bg-hover);
 		color: var(--color-text);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		outline: none;
 		box-sizing: border-box;
 	}

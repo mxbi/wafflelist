@@ -202,6 +202,11 @@
 		--radius-lg: 8px;
 		--radius-xl: 12px;
 
+		/* iOS zooms into inputs with text smaller than 16px when focused. Inputs
+		   use max(var(--input-min-font), <size>) so touch devices get 16px
+		   without needing to disable pinch zoom. */
+		--input-min-font: 0px;
+
 		/* Transitions */
 		--transition-fast: 0.1s;
 		--transition-base: 0.15s;
@@ -215,6 +220,11 @@
 	@media (max-width: 600px) {
 		:global(html) {
 			font-size: 110%;
+		}
+	}
+	@media (pointer: coarse) {
+		:global(:root) {
+			--input-min-font: 16px;
 		}
 	}
 	:global(html, body) {
