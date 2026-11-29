@@ -319,10 +319,17 @@ async function flushQueue() {
 			try {
 				console.log('[flush] processing:', item.action, item.entity_type, item.entity_id, 'queue_id:', item.queue_id);
 				if (item.action === 'create') {
-					await api(`/api/${item.entity_type}s`, {
-						method: 'POST',
-						body: JSON.stringify({ id: item.entity_id, encrypted_blob: item.payload!.encrypted_blob })
-					});
+					try {
+						await api(`/api/${item.entity_type}s`, {
+							method: 'POST',
+							body: JSON.stringify({ id: item.entity_id, encrypted_blob: item.payload!.encrypted_blob })
+						});
+					} catch (e: unknown) {
+						// 409 = the id belongs to another user. Retrying can never succeed,
+						// so drop the item rather than block the rest of the queue forever.
+						if ((e as { status?: number }).status !== 409) throw e;
+						console.error('[flush] create rejected, id already in use:', item.entity_id);
+					}
 				} else if (item.action === 'update') {
 					try {
 						await api(`/api/${item.entity_type}s/${item.entity_id}`, {
