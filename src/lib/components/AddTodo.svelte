@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { createTodo } from '$lib/stores/todos';
 	import { Plus } from 'lucide-svelte';
+	import { today } from '$lib/filters';
 
 	interface Props {
 		listId?: string | null;
+		/** Give new todos today's due date (used by the Today view) */
+		dueToday?: boolean;
 	}
-	let { listId = null }: Props = $props();
+	let { listId = null, dueToday = false }: Props = $props();
 
 	let title = $state('');
 	let inputEl: HTMLInputElement | undefined = $state();
@@ -16,7 +19,7 @@
 		title = '';
 		inputEl?.focus();
 		try {
-			await createTodo({ title: t, list_id: listId });
+			await createTodo({ title: t, list_id: listId, due_date: dueToday ? today() : null });
 		} catch (e) {
 			console.error('Failed to create todo:', e);
 		}

@@ -1,6 +1,7 @@
 import type { Todo } from '$lib/types';
 
-const today = () => new Date().toISOString().split('T')[0];
+/** Today's date as YYYY-MM-DD, matching how the Today view filters todos. */
+export const today = () => new Date().toISOString().split('T')[0];
 const weekEnd = () => new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
 
 function isActive(t: Todo): boolean {
