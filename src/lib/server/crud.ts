@@ -31,11 +31,15 @@ export function create(table: Table) {
 		const id = body.id || uuid();
 		const now = Date.now();
 
-		// Upsert: if client provides an id that already exists (e.g. offline retry), update instead
-		db.prepare(
+		// Upsert: if the client re-sends an id it already created (e.g. offline retry),
+		// update it instead. The WHERE clause means an id owned by a *different*
+		// user is never overwritten — the upsert becomes a no-op and we reject it.
+		const result = db.prepare(
 			`INSERT INTO ${table} (id, user_id, encrypted_blob, updated_at) VALUES (?, ?, ?, ?)
-			 ON CONFLICT(id) DO UPDATE SET encrypted_blob = excluded.encrypted_blob, updated_at = excluded.updated_at`
+			 ON CONFLICT(id) DO UPDATE SET encrypted_blob = excluded.encrypted_blob, updated_at = excluded.updated_at
+			 WHERE ${table}.user_id = excluded.user_id`
 		).run(id, userId, body.encrypted_blob, now);
+		if (result.changes === 0) throw error(409, 'ID already in use');
 
 		const item = { id, user_id: userId, encrypted_blob: body.encrypted_blob, updated_at: now };
 		broadcast(userId, `${singular}_created`, { [singular]: item });
@@ -50,7 +54,7 @@ export function update(table: Table) {
 		const userId = await verifyRequest(request);
 		const body = await request.json();
 
-		const existing = db.prepare(`SELECT id, updated_at FROM ${table} WHERE id = ? AND user_id = ? AND encrypted_blob IS NOT NULL`).get(params.id, userId) as { id: string; updated_at: number } | undefined;
+		const existing = db.prepare(`SELECT id, encrypted_blob, updated_at FROM ${table} WHERE id = ? AND user_id = ? AND encrypted_blob IS NOT NULL`).get(params.id, userId) as { id: string; encrypted_blob: string; updated_at: number } | undefined;
 		if (!existing) throw error(404, notFoundMsg);
 		if (body.encrypted_blob === undefined) throw error(400, 'No fields to update');
 		validateBlob(body.encrypted_blob);
@@ -62,7 +66,7 @@ export function update(table: Table) {
 		}
 
 		const now = Date.now();
-		db.prepare(`UPDATE ${table} SET encrypted_blob = ?, updated_at = ? WHERE id = ?`).run(body.encrypted_blob, now, params.id);
+		db.prepare(`UPDATE ${table} SET encrypted_blob = ?, updated_at = ? WHERE id = ? AND user_id = ?`).run(body.encrypted_blob, now, params.id, userId);
 
 		const item = { id: params.id, encrypted_blob: body.encrypted_blob, updated_at: now };
 		broadcast(userId, `${singular}_updated`, { [singular]: item });

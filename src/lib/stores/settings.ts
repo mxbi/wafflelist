@@ -41,15 +41,14 @@ function isValidBackground(value: string): boolean {
 	return VALID_HEX.test(value) || VALID_GRADIENT.test(value) || !!getImageTheme(value);
 }
 
-/** CSS `background` declarations for a stored background value. */
-export function backgroundStyle(value: string): string {
+/** CSS `background` shorthand value for a stored background value. */
+export function backgroundValue(value: string): string {
 	const img = getImageTheme(value);
 	if (img) {
 		// Slight dark wash keeps the white headings readable on bright images
-		return `background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.1)), url('${img.src}') center / cover no-repeat, ${img.color};`;
+		return `linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.1)), url('${img.src}') center / cover no-repeat, ${img.color}`;
 	}
-	if (value.startsWith('linear-gradient')) return `background: ${value}; background-size: cover;`;
-	return `background: ${value};`;
+	return value;
 }
 
 /** A single representative colour for a stored background value. */

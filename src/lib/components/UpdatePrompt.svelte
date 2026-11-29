@@ -2,43 +2,65 @@
 	import { onMount } from 'svelte';
 	import { RefreshCw } from 'lucide-svelte';
 
-	let showUpdate = $state(false);
+	// A new service worker installs in the background and then *waits*: it only
+	// takes over when the user taps Reload. Taking over mid-session would delete
+	// the old version's cached code while this page may still need to lazy-load
+	// it, forcing a full reload (and breaking offline).
+	let waitingWorker = $state<ServiceWorker | null>(null);
+	let reloading = false;
 
 	onMount(() => {
 		if (!('serviceWorker' in navigator)) return;
 
-		navigator.serviceWorker.addEventListener('message', (e) => {
-			if (e.data?.type === 'SW_UPDATED') {
-				showUpdate = true;
-			}
-		});
+		const onControllerChange = () => {
+			if (reloading) return;
+			reloading = true;
+			window.location.reload();
+		};
+		navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
 		navigator.serviceWorker.getRegistration().then((reg) => {
 			if (!reg) return;
-
-			if (reg.waiting) {
-				showUpdate = true;
-				return;
-			}
+			if (reg.waiting && navigator.serviceWorker.controller) waitingWorker = reg.waiting;
 
 			reg.addEventListener('updatefound', () => {
 				const newSW = reg.installing;
 				if (!newSW) return;
 				newSW.addEventListener('statechange', () => {
+					// Only prompt for updates, not the very first install
 					if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-						showUpdate = true;
+						waitingWorker = newSW;
 					}
 				});
 			});
 		});
+
+		// Home screen apps can stay alive in memory for days; check for a new
+		// version whenever the app is brought back to the foreground.
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				navigator.serviceWorker.getRegistration().then((reg) => reg?.update()).catch(() => {});
+			}
+		};
+		document.addEventListener('visibilitychange', onVisible);
+
+		return () => {
+			navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 
 	function reload() {
-		window.location.reload();
+		if (waitingWorker) {
+			// Activates the new worker; controllerchange then reloads the page
+			waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+		} else {
+			window.location.reload();
+		}
 	}
 </script>
 
-{#if showUpdate}
+{#if waitingWorker}
 	<div class="update-banner">
 		<span>Update available</span>
 		<button onclick={reload}>

@@ -103,8 +103,8 @@
 			</div>
 
 			<div class="detail-section">
-				<label class="section-label">List</label>
-				<select class="field-input" bind:value={editListId} onchange={save}>
+				<label class="section-label" for="detail-list">List</label>
+				<select id="detail-list" class="field-input" bind:value={editListId} onchange={save}>
 					<option value={null}>Inbox (no list)</option>
 					{#each $lists as list (list.id)}
 						<option value={list.id}>{list.icon || '▪'} {list.name}</option>
@@ -113,7 +113,7 @@
 			</div>
 
 			<div class="detail-section">
-				<label class="section-label">Due Date</label>
+				<span class="section-label" id="detail-due-label">Due Date</span>
 				<div class="quick-date-buttons">
 					<button class="quick-date-btn" onclick={() => { editDueDate = daysFromNow(0); save(); }}>Today</button>
 					<button class="quick-date-btn" onclick={() => { editDueDate = daysFromNow(1); save(); }}>Tomorrow</button>
@@ -121,17 +121,18 @@
 					<button class="quick-date-btn" onclick={() => { editDueDate = daysFromNow(3); save(); }}>{dayLabel(3)}</button>
 					<button class="quick-date-btn quick-date-clear" onclick={() => { editDueDate = ''; save(); }}>&times;</button>
 				</div>
-				<input class="field-input" type="date" bind:value={editDueDate} onchange={save} />
+				<input class="field-input" type="date" aria-labelledby="detail-due-label" bind:value={editDueDate} onchange={save} />
 			</div>
 
 			<div class="detail-section">
-				<label class="section-label">Snooze Until</label>
-				<input class="field-input" type="date" bind:value={snoozeDate} onchange={save} />
+				<label class="section-label" for="detail-snooze">Snooze Until</label>
+				<input id="detail-snooze" class="field-input" type="date" bind:value={snoozeDate} onchange={save} />
 			</div>
 
 			<div class="detail-section">
-				<label class="section-label">Notes</label>
+				<label class="section-label" for="detail-notes">Notes</label>
 				<textarea
+					id="detail-notes"
 					class="notes-input"
 					bind:value={editNotes}
 					onblur={save}
@@ -162,10 +163,15 @@
 		overflow-y: auto;
 	}
 
+	/* Pinned and opaque so iOS doesn't blur the top of the pane (see .app-topbar) */
 	.detail-header {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: #fafbfc;
 		display: flex;
 		justify-content: flex-end;
-		padding: 12px 16px 4px;
+		padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 4px;
 	}
 	.close-btn {
 		background: none;
@@ -232,7 +238,7 @@
 		padding: 8px 10px;
 		border: 1px solid var(--color-border-light);
 		border-radius: var(--radius-md);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		font-family: inherit;
 		background: var(--color-bg);
 		color: var(--color-text);
@@ -280,7 +286,7 @@
 		padding: 8px 10px;
 		border: 1px solid var(--color-border-light);
 		border-radius: var(--radius-md);
-		font-size: 0.9rem;
+		font-size: max(var(--input-min-font), 0.9rem);
 		font-family: inherit;
 		background: var(--color-bg);
 		color: var(--color-text);

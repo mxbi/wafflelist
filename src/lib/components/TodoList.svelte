@@ -2,6 +2,7 @@
 	import { todos, searchQuery, mobileView, selectedTodoId, updateTodo } from '$lib/stores/todos';
 	import TodoItem from './TodoItem.svelte';
 	import AddTodo from './AddTodo.svelte';
+	import { autofocus } from '$lib/actions';
 	import type { Todo } from '$lib/types';
 
 	interface Props {
@@ -11,8 +12,9 @@
 		onrename?: (name: string) => void;
 		reorderable?: boolean;
 		showListBadges?: boolean;
+		addDueInDays?: number | null;
 	}
-	let { title, listId = null, filteredTodos, onrename, reorderable = false, showListBadges = false }: Props = $props();
+	let { title, listId = null, filteredTodos, onrename, reorderable = false, showListBadges = false, addDueInDays = null }: Props = $props();
 
 	let editing = $state(false);
 	let editName = $state('');
@@ -314,16 +316,15 @@
 </script>
 
 <div class="todo-list">
-	<div class="list-header">
+	<div class="list-header app-topbar">
 		<button class="mobile-back" onclick={() => mobileView.set('sidebar')}>&larr;</button>
 		{#if editing}
-			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				class="title-edit"
 				bind:value={editName}
 				onblur={saveEdit}
 				onkeydown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') editing = false; }}
-				autofocus
+				use:autofocus
 			/>
 		{:else}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -334,7 +335,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div class="list-content" onclick={(e) => { if (e.target === e.currentTarget) selectedTodoId.set(null); }}>
-		<AddTodo {listId} />
+		<AddTodo {listId} dueInDays={addDueInDays} />
 
 		<div class="items-wrapper">
 			{#if reorderable && draggedId && activeTodos.length > 0}
@@ -402,7 +403,7 @@
 		overflow-y: auto;
 	}
 	.list-header {
-		padding: 24px 24px 12px;
+		padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 12px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
