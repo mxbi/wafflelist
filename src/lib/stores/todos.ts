@@ -1,7 +1,7 @@
 import { writable, derived, get } from 'svelte/store';
 import type { Todo, List, EncryptedTodo, EncryptedList } from '$lib/types';
 import { encrypt, decrypt, signRequest } from '$lib/crypto';
-import { getAuth } from '$lib/stores/auth';
+import { getAuth, logout } from '$lib/stores/auth';
 import { computeCounts } from '$lib/filters';
 import {
 	cacheRows, getCached, clearCached, deleteCachedRow,
@@ -251,6 +251,13 @@ async function deltaSync() {
 		console.error('[deltaSync] failed:', e);
 	}
 }
+
+// --- Vault deletion ---
+
+// Set while this device is moving to a new recovery phrase, so it ignores the
+// account_deleted event for the old vault that it triggered itself.
+let _movingVault = false;
+export function setMovingVault(v: boolean) { _movingVault = v; }
 
 // --- Reset sync (full reload from server, clear local state) ---
 
@@ -630,6 +637,15 @@ export function setupSync() {
 			if (isResetting()) return;
 			const data = JSON.parse(e.data);
 			if (data.type === 'connected') return;
+			if (data.type === 'account_deleted') {
+				// The vault moved to a new recovery phrase on another device. Its data
+				// has been copied there, so sign this device out.
+				if (!_movingVault) {
+					alert('This vault was moved to a new recovery phrase on another device. Log in with the new phrase to continue.');
+					logout();
+				}
+				return;
+			}
 
 			try {
 				const { encryptionKey } = getAuth();
