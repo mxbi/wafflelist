@@ -316,7 +316,7 @@
 </script>
 
 <div class="todo-list">
-	<div class="list-header">
+	<div class="list-header app-topbar">
 		<button class="mobile-back" onclick={() => mobileView.set('sidebar')}>&larr;</button>
 		{#if editing}
 			<input
@@ -403,7 +403,7 @@
 		overflow-y: auto;
 	}
 	.list-header {
-		padding: 24px 24px 12px;
+		padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 12px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

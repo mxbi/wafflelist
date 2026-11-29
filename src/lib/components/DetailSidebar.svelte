@@ -163,10 +163,15 @@
 		overflow-y: auto;
 	}
 
+	/* Pinned and opaque so iOS doesn't blur the top of the pane (see .app-topbar) */
 	.detail-header {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: #fafbfc;
 		display: flex;
 		justify-content: flex-end;
-		padding: 12px 16px 4px;
+		padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 4px;
 	}
 	.close-btn {
 		background: none;

@@ -241,8 +241,13 @@
 		height: 100dvh;
 		overflow-y: auto;
 	}
+	/* Pinned and opaque so iOS doesn't blur the top of the pane (see .app-topbar) */
 	.sidebar-header {
-		padding: 20px 16px 8px;
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: var(--color-bg);
+		padding: calc(20px + env(safe-area-inset-top, 0px)) 16px 8px;
 	}
 	.logo {
 		font-size: 1.3rem;

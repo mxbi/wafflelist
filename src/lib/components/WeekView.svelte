@@ -49,7 +49,7 @@
 </script>
 
 <div class="week-view">
-	<div class="list-header">
+	<div class="list-header app-topbar">
 		<h1>This Week</h1>
 	</div>
 
@@ -81,7 +81,7 @@
 		overflow-y: auto;
 	}
 	.list-header {
-		padding: 24px 24px 12px;
+		padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 12px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
