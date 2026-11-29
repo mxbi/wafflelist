@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { background, presetColors, presetGradients, imageThemes, imageThemeValue } from '$lib/stores/settings';
-	import { lists, todos, resetSync, syncStatus } from '$lib/stores/todos';
+	import { lists, todos, resetSync, syncStatus, addItems } from '$lib/stores/todos';
+	import { getAuth } from '$lib/stores/auth';
+	import { parseExport, rebuildForVault, downloadExport } from '$lib/vault';
 	import { logout } from '$lib/stores/auth';
-	import { Download, Lock, RefreshCw } from 'lucide-svelte';
+	import { Download, Upload, Lock, RefreshCw } from 'lucide-svelte';
 
 	let resetting = $state(false);
 	let showLogoutWarning = $state(false);
@@ -38,13 +40,33 @@
 	}
 
 	function exportData() {
-		const data = { lists: $lists, todos: $todos, exported_at: new Date().toISOString() };
-		const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = `wafflelist-export-${new Date().toISOString().slice(0, 10)}.json`;
-		a.click();
-		URL.revokeObjectURL(a.href);
+		downloadExport({ lists: $lists, todos: $todos });
+	}
+
+	let importInput: HTMLInputElement | undefined = $state();
+	let importing = $state(false);
+	let importMessage = $state<{ text: string; error: boolean } | null>(null);
+
+	async function handleImportFile(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = ''; // allow re-selecting the same file
+		if (!file) return;
+		importMessage = null;
+		try {
+			const data = parseExport(await file.text());
+			if (data.lists.length === 0 && data.todos.length === 0) throw new Error('This export is empty.');
+			const ok = confirm(`Import ${data.lists.length} lists and ${data.todos.length} to-dos into this vault? They'll be added alongside what's already here.`);
+			if (!ok) return;
+			importing = true;
+			const { lists: newLists, todos: newTodos } = rebuildForVault(data, getAuth().userId, $lists);
+			await addItems(newLists, newTodos);
+			importMessage = { text: `Imported ${newLists.length} lists and ${newTodos.length} to-dos.`, error: false };
+		} catch (err) {
+			importMessage = { text: err instanceof Error ? err.message : 'Import failed.', error: true };
+		} finally {
+			importing = false;
+		}
 	}
 </script>
 
@@ -106,6 +128,14 @@
 					<Download size={16} strokeWidth={2} />
 					<span>Export Data</span>
 				</button>
+				<button class="action-btn" onclick={() => importInput?.click()} disabled={importing}>
+					<Upload size={16} strokeWidth={2} />
+					<span>{importing ? 'Importing...' : 'Import Data'}</span>
+				</button>
+				<input bind:this={importInput} type="file" accept="application/json,.json" onchange={handleImportFile} hidden />
+				{#if importMessage}
+					<p class="import-message" class:error={importMessage.error}>{importMessage.text}</p>
+				{/if}
 				<button class="action-btn" onclick={handleResetSync} disabled={resetting}>
 					<RefreshCw size={16} strokeWidth={2} />
 					<span>{resetting ? 'Resetting...' : 'Reset Sync'}</span>
@@ -236,6 +266,13 @@
 	.action-btn:hover { background: var(--color-bg-hover); color: var(--color-text); }
 	.action-btn.danger { color: var(--color-danger-dark); }
 	.action-btn.danger:hover { background: #fdf0ee; color: var(--color-danger-dark); }
+
+	.import-message {
+		font-size: 0.8rem;
+		color: var(--color-text-muted);
+		padding: 2px 10px 6px;
+	}
+	.import-message.error { color: var(--color-danger-dark); }
 
 	.logout-warning {
 		margin-top: 8px;

@@ -472,6 +472,31 @@ export async function deleteTodo(id: string) {
 	});
 }
 
+/**
+ * Add already-built lists and todos (e.g. from an import) to the current vault:
+ * encrypt, show them immediately, cache, and queue them for upload in one batch.
+ */
+export async function addItems(newLists: List[], newTodos: Todo[]) {
+	const { encryptionKey } = getAuth();
+	const now = Date.now();
+	const encryptAll = <T extends { id: string }>(items: T[]) =>
+		Promise.all(items.map(async ({ id, ...plain }) => ({ id, encrypted_blob: await encrypt(encryptionKey, plain), updated_at: now })));
+	const [listRows, todoRows] = await Promise.all([encryptAll(newLists), encryptAll(newTodos)]);
+
+	lists.update(l => sortLists([...l, ...newLists]));
+	todos.update(t => [...t, ...newTodos]);
+	await cacheRows('lists', listRows);
+	await cacheRows('todos', todoRows);
+
+	for (const [entity_type, rows] of [['list', listRows], ['todo', todoRows]] as const) {
+		for (const row of rows) {
+			await enqueue({ entity_type, action: 'create', entity_id: row.id, payload: { encrypted_blob: row.encrypted_blob }, updated_at: now, timestamp: now });
+		}
+	}
+	await updatePendingCount();
+	if (navigator.onLine) await flushQueue();
+}
+
 export async function createList(name: string, icon?: string) {
 	const { userId, encryptionKey } = getAuth();
 	const created_at = Date.now();
