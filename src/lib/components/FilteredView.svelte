@@ -13,4 +13,4 @@
 	const filtered = $derived(filterTodos($todos, view));
 </script>
 
-<TodoList {title} filteredTodos={filtered} {reorderable} showListBadges={view !== 'inbox'} />
+<TodoList {title} filteredTodos={filtered} {reorderable} showListBadges={view !== 'inbox'} addDueInDays={view === 'today' ? 0 : null} />

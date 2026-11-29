@@ -4,7 +4,7 @@
 	import Login from '$lib/components/Login.svelte';
 	import { loadTodosFromCache, loadListsFromCache, setupSync, mobileView, selectedTodoId } from '$lib/stores/todos';
 	import { authState, tryRestore } from '$lib/stores/auth';
-	import { background, backgroundStyle, backgroundColor } from '$lib/stores/settings';
+	import { background, backgroundValue, backgroundColor } from '$lib/stores/settings';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
@@ -15,7 +15,11 @@
 	}
 	let { children }: Props = $props();
 
-	const bgStyle = $derived(backgroundStyle($background));
+	// Exposed as variables so pinned header bars (.app-topbar) can repaint the
+	// exact same backdrop behind themselves.
+	const bgStyle = $derived(
+		`--app-bg: ${backgroundValue($background)}; --app-bg-color: ${backgroundColor($background)}; background: var(--app-bg);`
+	);
 
 	let ready = $state(false);
 
@@ -121,6 +125,11 @@
 
 	$effect(() => {
 		if ($authState.status === 'unlocked') {
+			// The encryption key and unsynced edits live only in this device's
+			// IndexedDB, so ask the browser not to evict it under storage pressure.
+			navigator.storage?.persisted?.().then((persisted) => {
+				if (!persisted) return navigator.storage.persist();
+			}).catch(() => {});
 			// Load from cache for instant display; SSE onopen will delta-sync from server
 			loadTodosFromCache();
 			loadListsFromCache();
@@ -193,6 +202,11 @@
 		--radius-lg: 8px;
 		--radius-xl: 12px;
 
+		/* iOS zooms into inputs with text smaller than 16px when focused. Inputs
+		   use max(var(--input-min-font), <size>) so touch devices get 16px
+		   without needing to disable pinch zoom. */
+		--input-min-font: 0px;
+
 		/* Transitions */
 		--transition-fast: 0.1s;
 		--transition-base: 0.15s;
@@ -206,6 +220,11 @@
 	@media (max-width: 600px) {
 		:global(html) {
 			font-size: 110%;
+		}
+	}
+	@media (pointer: coarse) {
+		:global(:root) {
+			--input-min-font: 16px;
 		}
 	}
 	:global(html, body) {
@@ -228,6 +247,37 @@
 		flex: 1;
 		overflow: hidden;
 		transition: background 0.3s;
+		/* Lets .app-topbar size its backdrop copy to main's box (cqw/cqh) */
+		container-type: size;
+	}
+
+	/*
+	 * Pinned, opaque header bar for the list views.
+	 *
+	 * iOS 26+ home screen apps draw a blur under the status bar unless a solid,
+	 * full-width fixed/sticky element sits at the top of the page (WebKit then
+	 * matches the status bar to its background-color instead). The bar repaints
+	 * main's backdrop via ::before, sized to main's box, so gradients and photos
+	 * line up seamlessly with what's behind it, and todos scroll underneath it.
+	 */
+	:global(.app-topbar) {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		isolation: isolate;
+		overflow: hidden;
+		background-color: var(--app-bg-color);
+	}
+	:global(.app-topbar::before) {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100cqw;
+		height: 100cqh;
+		background: var(--app-bg);
+		z-index: -1;
+		pointer-events: none;
 	}
 
 	@media (max-width: 768px) {

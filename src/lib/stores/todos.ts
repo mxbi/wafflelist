@@ -563,6 +563,29 @@ export function setupSync() {
 	window.addEventListener('online', handleOnline);
 	window.addEventListener('offline', handleOffline);
 
+	// iOS freezes home screen apps in the background and silently drops the SSE
+	// connection (sometimes leaving it looking OPEN). Without this, catching up
+	// on resume waited on the reconnect backoff, which can grow to 30s.
+	let hiddenAt: number | null = null;
+	function handleVisibilityChange() {
+		if (document.visibilityState === 'hidden') {
+			hiddenAt = Date.now();
+			return;
+		}
+		if (destroyed || !navigator.onLine) return;
+		const awayMs = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+		hiddenAt = null;
+		if (!es || es.readyState !== EventSource.OPEN || awayMs > 5000) {
+			// Reconnect now; onopen flushes the queue and delta-syncs
+			if (reconnectTimer) clearTimeout(reconnectTimer);
+			backoff = 1000;
+			connect().catch(e => console.error('[setupSync] reconnect failed:', e));
+		} else if (!isResetting()) {
+			flushQueue().then(() => deltaSync());
+		}
+	}
+	document.addEventListener('visibilitychange', handleVisibilityChange);
+
 	async function connect() {
 		if (destroyed) return;
 
@@ -586,6 +609,7 @@ export function setupSync() {
 		const sig = btoa(binary);
 
 		const params = new URLSearchParams({ user_id: userId, ts: String(timestamp), sig });
+		es?.close();
 		es = new EventSource(`/api/sync?${params}`);
 
 		es.onopen = () => {
@@ -662,5 +686,6 @@ export function setupSync() {
 		if (reconnectTimer) clearTimeout(reconnectTimer);
 		window.removeEventListener('online', handleOnline);
 		window.removeEventListener('offline', handleOffline);
+		document.removeEventListener('visibilitychange', handleVisibilityChange);
 	};
 }

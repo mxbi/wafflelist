@@ -49,12 +49,13 @@
 </script>
 
 <div class="week-view">
-	<div class="list-header">
+	<div class="list-header app-topbar">
 		<h1>This Week</h1>
 	</div>
 
 	<div class="week-content">
-		<AddTodo />
+		<!-- New todos default to the last day of the week view so they stay visible -->
+		<AddTodo dueInDays={6} />
 
 		{#each groups as group (group.date)}
 			<div class="date-group">
@@ -76,11 +77,11 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		height: 100vh;
+		height: 100dvh;
 		overflow-y: auto;
 	}
 	.list-header {
-		padding: 24px 24px 12px;
+		padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 12px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -95,6 +96,7 @@
 	.week-content {
 		flex: 1;
 		padding: 0 24px 24px;
+		padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 	}
 	.date-group {
 		margin-top: 16px;
