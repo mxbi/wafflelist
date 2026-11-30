@@ -203,8 +203,7 @@
 		--radius-xl: 12px;
 
 		/* iOS zooms into inputs with text smaller than 16px when focused. Inputs
-		   use max(var(--input-min-font), <size>) so touch devices get 16px
-		   without needing to disable pinch zoom. */
+		   use max(var(--input-min-font), <size>) so touch devices get 16px. */
 		--input-min-font: 0px;
 
 		/* Transitions */
@@ -231,11 +230,14 @@
 		height: 100%;
 		overflow: hidden;
 		overscroll-behavior: none;
+		/* No pinch or double-tap zoom: zooming breaks the sliding pane layout on
+		   mobile. iOS ignores user-scalable=no in the viewport tag in some cases,
+		   but honours touch-action. */
+		touch-action: pan-x pan-y;
 	}
 	:global(body) {
 		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 		-webkit-font-smoothing: antialiased;
-		touch-action: manipulation;
 		background: var(--color-primary);
 	}
 	.app-layout {
